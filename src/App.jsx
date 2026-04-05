@@ -4,7 +4,6 @@ import { supabase } from "./supabase";
 /* ═══════════════════ CONSTANTS ═══════════════════ */
 const MONTHS_KR = ["1월","2월","3월","4월","5월","6월","7월","8월","9월","10월","11월","12월"];
 const DAYS_KR = ["일","월","화","수","목","금","토"];
-const SQRT_5000 = Math.sqrt(5000);
 const F = { hand:"'Gamja Flower','Nanum Pen Script',cursive", body:"'Pretendard','Noto Sans KR',sans-serif" };
 
 /* ═══════════════════ THEME ═══════════════════ */
@@ -48,7 +47,6 @@ const LogoutIcon=()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none"
 const CloseIcon=()=><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
 const BackIcon=()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>;
 const CalendarIcon=()=><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>;
-const LayersIcon=()=><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>;
 const SearchIcon=()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
 const MoonIcon=()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>;
 const SunIcon=()=><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>;
@@ -65,54 +63,25 @@ function noteText(n){if(!n)return"";const t=n.template&&n.template!=="free"?TEMP
 function searchMatch(n,q){if(!q)return true;return[(n.title||""),noteText(n)].join(" ").toLowerCase().includes(q.toLowerCase());}
 const zigzag="polygon(0% 0%,5px 16%,0% 33%,5px 50%,0% 66%,5px 83%,0% 100%,calc(100% - 5px) 100%,100% 83%,calc(100% - 5px) 66%,100% 50%,calc(100% - 5px) 33%,100% 16%,calc(100% - 5px) 0%)";
 
-/* ═══════════════════════════════════════════════════
-   ██  SUPABASE DB OPERATIONS  ██
-   ═══════════════════════════════════════════════════ */
+/* ═══════════════════ SUPABASE DB ═══════════════════ */
 async function fetchNotes(userId) {
-  const { data, error } = await supabase
-    .from("notes")
-    .select("*")
-    .eq("user_id", userId)
-    .order("date_key", { ascending: false });
-  if (error) { console.error("fetchNotes error:", error); return {}; }
+  const { data, error } = await supabase.from("notes").select("*").eq("user_id", userId).order("date_key", { ascending: false });
+  if (error) { console.error("fetchNotes:", error); return {}; }
   const map = {};
-  data.forEach(row => {
-    map[row.date_key] = {
-      id: row.id,
-      template: row.template,
-      title: row.title,
-      fields: row.fields || {},
-      free_content: row.free_content || "",
-    };
-  });
+  data.forEach(row => { map[row.date_key] = { id: row.id, template: row.template, title: row.title, fields: row.fields || {}, free_content: row.free_content || "" }; });
   return map;
 }
 
 async function upsertNote(userId, dateKey, noteData) {
-  const payload = {
-    user_id: userId,
-    date_key: dateKey,
-    template: noteData.template || "free",
-    title: noteData.title || "",
-    fields: noteData.fields || {},
-    free_content: noteData.free_content || noteData.freeContent || "",
-  };
-  const { data, error } = await supabase
-    .from("notes")
-    .upsert(payload, { onConflict: "user_id,date_key" })
-    .select()
-    .single();
-  if (error) { console.error("upsertNote error:", error); return null; }
+  const payload = { user_id: userId, date_key: dateKey, template: noteData.template || "free", title: noteData.title || "", fields: noteData.fields || {}, free_content: noteData.free_content || noteData.freeContent || "" };
+  const { data, error } = await supabase.from("notes").upsert(payload, { onConflict: "user_id,date_key" }).select().single();
+  if (error) { console.error("upsertNote:", error); return null; }
   return data;
 }
 
 async function deleteNoteDB(userId, dateKey) {
-  const { error } = await supabase
-    .from("notes")
-    .delete()
-    .eq("user_id", userId)
-    .eq("date_key", dateKey);
-  if (error) console.error("deleteNote error:", error);
+  const { error } = await supabase.from("notes").delete().eq("user_id", userId).eq("date_key", dateKey);
+  if (error) console.error("deleteNote:", error);
 }
 
 /* ═══════════════════ TYPEWRITER ═══════════════════ */
@@ -198,14 +167,9 @@ function NoteViewer({note,dateStr,onEdit,onClose,onDelete,T}){
    ██████  MAIN APP  ██████
    ═══════════════════════════════════════════════════ */
 export default function App() {
-  // ── Auth State ──
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
-
-  // ── App State ──
-  const [dark, setDark] = useState(() => {
-    try { return localStorage.getItem("din:dark") === "true"; } catch { return false; }
-  });
+  const [dark, setDark] = useState(() => { try { return localStorage.getItem("din:dark") === "true"; } catch { return false; } });
   const [fadeIn, setFadeIn] = useState(false);
   const [page, setPage] = useState("calendar");
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -221,70 +185,76 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [notesLoading, setNotesLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [hoveredDay, setHoveredDay] = useState(null);
   const today = new Date();
   const T = dark ? DARK : LIGHT;
 
-  // ── Auth listener ──
+  /* ══════════════════════════════════════════════════
+     ★★★ 핵심 수정: Auth + Notes 통합 로딩 ★★★
+     ══════════════════════════════════════════════════ */
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
+    let mounted = true;
+
+    // 1) 첫 로딩: 세션 확인 → 노트 불러오기 (순서 보장)
+    const init = async () => {
+      const { data: { session: s } } = await supabase.auth.getSession();
+      if (!mounted) return;
+      setSession(s);
+      if (s?.user) {
+        setNotesLoading(true);
+        const n = await fetchNotes(s.user.id);
+        if (mounted) { setNotes(n); setNotesLoading(false); }
+      }
+      if (mounted) setAuthLoading(false);
+    };
+    init();
+
+    // 2) 로그인/로그아웃 감지
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      if (!mounted) return;
+      setSession(newSession);
+      if (newSession?.user) {
+        setNotesLoading(true);
+        const n = await fetchNotes(newSession.user.id);
+        if (mounted) { setNotes(n); setNotesLoading(false); }
+      } else {
+        setNotes({});
+      }
       setAuthLoading(false);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setAuthLoading(false);
-    });
-    return () => subscription.unsubscribe();
+
+    // 3) 다른 탭/사이트 갔다가 돌아올 때 세션+노트 다시 불러오기
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible") return;
+      const { data: { session: s } } = await supabase.auth.getSession();
+      if (!mounted) return;
+      setSession(s);
+      if (s?.user) {
+        const n = await fetchNotes(s.user.id);
+        if (mounted) setNotes(n);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
-  // ── Load notes when user logs in ──
-  useEffect(() => {
-    if (session?.user) {
-      setNotesLoading(true);
-      fetchNotes(session.user.id).then(n => { setNotes(n); setNotesLoading(false); });
-    } else {
-      setNotes({});
-    }
-  }, [session]);
-
-  // ── Responsive & fade-in ──
-  useEffect(() => {
-    setTimeout(() => setFadeIn(true), 100);
-    const check = () => setIsMobile(!window.matchMedia("(min-width:768px)").matches);
-    check(); window.addEventListener("resize", check); return () => window.removeEventListener("resize", check);
-  }, []);
-
-  // ── Persist dark mode ──
+  useEffect(() => { setTimeout(() => setFadeIn(true), 100); const c = () => setIsMobile(!window.matchMedia("(min-width:768px)").matches); c(); window.addEventListener("resize", c); return () => window.removeEventListener("resize", c); }, []);
   useEffect(() => { try { localStorage.setItem("din:dark", dark); } catch {} }, [dark]);
 
-  // ── Auth actions ──
-  const handleLogin = async () => {
-    await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin },
-    });
-  };
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    setSession(null); setSelectedDate(null); setEditMode(null); setNotes({});
-  };
+  const handleLogin = async () => { await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } }); };
+  const handleLogout = async () => { await supabase.auth.signOut(); setSession(null); setSelectedDate(null); setEditMode(null); setNotes({}); };
 
-  // ── Note CRUD ──
   const handleSave = async (data) => {
     if (!session?.user) return;
     setSaving(true);
     const result = await upsertNote(session.user.id, selectedDate, data);
-    if (result) {
-      setNotes(prev => ({
-        ...prev,
-        [selectedDate]: {
-          id: result.id, template: result.template, title: result.title,
-          fields: result.fields || {}, free_content: result.free_content || "",
-        },
-      }));
-    }
-    setSaving(false);
-    setEditMode(null);
+    if (result) { setNotes(prev => ({ ...prev, [selectedDate]: { id: result.id, template: result.template, title: result.title, fields: result.fields || {}, free_content: result.free_content || "" } })); }
+    setSaving(false); setEditMode(null);
   };
 
   const deleteNote = async () => {
@@ -294,42 +264,18 @@ export default function App() {
     setSelectedDate(null); setShowDeleteConfirm(false);
   };
 
-  // ── Calendar helpers ──
-  const animMonth = (dir) => {
-    setCalendarAnim(dir === "prev" ? "slide-right" : "slide-left");
-    setTimeout(() => {
-      if (dir === "prev") { if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(y => y - 1); } else setCurrentMonth(m => m - 1); }
-      else { if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear(y => y + 1); } else setCurrentMonth(m => m + 1); }
-      setCalendarAnim(dir === "prev" ? "slide-left-in" : "slide-right-in");
-      setTimeout(() => setCalendarAnim(""), 300);
-    }, 200);
-  };
+  const animMonth = (dir) => { setCalendarAnim(dir === "prev" ? "slide-right" : "slide-left"); setTimeout(() => { if (dir === "prev") { if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear(y => y - 1); } else setCurrentMonth(m => m - 1); } else { if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear(y => y + 1); } else setCurrentMonth(m => m + 1); } setCalendarAnim(dir === "prev" ? "slide-left-in" : "slide-right-in"); setTimeout(() => setCalendarAnim(""), 300); }, 200); };
 
   const daysInMonth = getDaysInMonth(currentYear, currentMonth);
   const firstDay = getFirstDayOfMonth(currentYear, currentMonth);
   const currentNote = selectedDate ? notes[selectedDate] : null;
-  const calendarNoteKeys = useMemo(() => Object.keys(notes).filter(k => {
-    const n = notes[k]; const tm = filterTpl === "all" ? true : n.template === filterTpl; return tm && searchMatch(n, searchQ);
-  }), [notes, filterTpl, searchQ]);
-
+  const calendarNoteKeys = useMemo(() => Object.keys(notes).filter(k => { const n = notes[k]; return (filterTpl === "all" || n.template === filterTpl) && searchMatch(n, searchQ); }), [notes, filterTpl, searchQ]);
   const user = session?.user;
   const userName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "사용자";
   const userAvatar = user?.user_metadata?.avatar_url;
 
-  /* ────── LOADING ────── */
-  if (authLoading) {
-    return (
-      <div style={{ minHeight: "100vh", background: T.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F.body }}>
-        <style>{globalCSS}</style>
-        <div style={{ textAlign: "center", color: T.textMuted }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>📓</div>
-          <SpinnerIcon /><p style={{ marginTop: 12, fontFamily: F.hand, fontSize: 18 }}>로딩 중...</p>
-        </div>
-      </div>
-    );
-  }
+  if (authLoading) return (<div style={{ minHeight: "100vh", background: T.bg, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: F.body }}><style>{globalCSS}</style><div style={{ textAlign: "center", color: T.textMuted }}><div style={{ fontSize: 48, marginBottom: 16 }}>📓</div><SpinnerIcon /><p style={{ marginTop: 12, fontFamily: F.hand, fontSize: 18 }}>로딩 중...</p></div></div>);
 
-  /* ────── LOGIN (no session) ────── */
   if (!user) {
     const TW = [{ text: "경험을 디자인", color: "#6C5CE7" }, { text: "브랜드를 만들", color: "#E17055" }, { text: "아름다움을 발견", color: "#00B894" }, { text: "문제를 해결", color: "#0984E3" }, { text: "미래를 상상", color: "#A29BFE" }];
     return (
@@ -364,18 +310,14 @@ export default function App() {
     );
   }
 
-  /* ────── DASHBOARD (authenticated) ────── */
   return (
     <div style={{ minHeight: "100vh", background: T.bg, backgroundImage: paperBg(dark), backgroundSize: "400px", fontFamily: F.body, color: T.text, display: "flex", justifyContent: "center", padding: isMobile ? 12 : 20, boxSizing: "border-box", transition: "background 0.3s" }}>
       <style>{globalCSS}</style>
       <div style={{ width: "100%", maxWidth: 1020, margin: "0 auto" }}>
-        {/* HEADER */}
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: `1px solid ${T.borderLight}`, marginBottom: isMobile ? 16 : 24, flexWrap: "wrap", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}><span style={{ fontSize: isMobile ? 18 : 22 }}>📓</span>{!isMobile && <span style={{ fontFamily: F.hand, fontSize: 22, color: T.textStrong }}>데일리 인사이트 노트</span>}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <div style={{ display: "flex", background: T.surfaceHover, borderRadius: 8, padding: 3, gap: 2 }}>
-              {[{ id: "calendar", icon: <CalendarIcon />, l: "달력" }, { id: "cards", icon: <LayersIcon />, l: "메모장" }].map(t => <button key={t.id} onClick={() => { setPage(t.id); setSelectedDate(null); setEditMode(null); }} style={{ display: "flex", alignItems: "center", gap: 4, padding: isMobile ? "6px 10px" : "6px 14px", borderRadius: 6, border: "none", background: page === t.id ? T.cardSolid : "transparent", boxShadow: page === t.id ? `0 1px 3px ${T.shadow}` : "none", cursor: "pointer", fontFamily: F.body, fontSize: 12, color: page === t.id ? T.textStrong : T.textFaint, fontWeight: page === t.id ? 600 : 400 }}>{t.icon}{!isMobile && t.l}</button>)}
-            </div>
+            <button onClick={() => { setPage("calendar"); setSelectedDate(null); setEditMode(null); }} style={{ display: "flex", alignItems: "center", gap: 4, padding: isMobile ? "6px 10px" : "6px 14px", borderRadius: 6, border: "none", background: page === "calendar" ? T.cardSolid : "transparent", boxShadow: page === "calendar" ? `0 1px 3px ${T.shadow}` : "none", cursor: "pointer", fontFamily: F.body, fontSize: 12, color: page === "calendar" ? T.textStrong : T.textFaint, fontWeight: page === "calendar" ? 600 : 400 }}><CalendarIcon />{!isMobile && "달력"}</button>
             <div style={{ width: 1, height: 24, background: T.borderLight, margin: "0 4px" }} />
             <button onClick={() => setDark(d => !d)} style={{ width: 34, height: 34, borderRadius: "50%", border: "none", background: "transparent", cursor: "pointer", color: T.textMuted, display: "flex", alignItems: "center", justifyContent: "center" }}>{dark ? <SunIcon /> : <MoonIcon />}</button>
             {!isMobile && <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 12px 4px 4px", borderRadius: 20, background: T.card, border: `1px solid ${T.borderLight}` }}>
@@ -390,9 +332,8 @@ export default function App() {
 
         {notesLoading && <div style={{ textAlign: "center", padding: 40, color: T.textFaint }}><SpinnerIcon /><p style={{ marginTop: 8, fontFamily: F.hand, fontSize: 16 }}>노트 불러오는 중...</p></div>}
 
-        {!notesLoading && page === "calendar" && (
+        {!notesLoading && (
           <div style={{ display: "flex", gap: isMobile ? 0 : 24, flexDirection: isMobile ? "column" : "row", alignItems: "flex-start" }}>
-            {/* Calendar */}
             <div style={{ flex: isMobile ? "none" : "1 1 380px", width: isMobile ? "100%" : "auto", minWidth: isMobile ? "auto" : 320, background: T.card, borderRadius: 4, border: `1px solid ${T.border}`, padding: isMobile ? "20px 16px 16px" : "32px 28px 24px", position: "relative", boxShadow: `0 3px 16px ${T.shadow}`, marginBottom: isMobile ? 16 : 0 }}>
               <div style={{ position: "absolute", top: -8, left: "40%", width: 64, height: 22, background: dark ? "rgba(200,190,160,0.12)" : "rgba(200,190,160,0.4)", borderRadius: 2, transform: "rotate(-1deg)", clipPath: zigzag }} />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
@@ -410,9 +351,10 @@ export default function App() {
                   const tpl = hasNote && note.template && note.template !== "free" ? TEMPLATES[note.template] : null;
                   const dotColor = tpl ? tpl.color : hasNote ? T.textMuted : "transparent";
                   const visible = hasNote && calendarNoteKeys.includes(key);
-                  return <div key={day} style={{ aspectRatio: "1", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 6, position: "relative", cursor: "pointer", transition: "background 0.15s" }}
+                  const isHov = hoveredDay === day && !isSel;
+                  return <div key={day} style={{ aspectRatio: "1", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 6, position: "relative", cursor: "pointer", transition: "background 0.15s", background: isHov ? T.surfaceHover : "transparent" }}
                     onClick={() => { setSelectedDate(key); setEditMode(null); setEditTemplate(null); }}
-                    onMouseEnter={e => { if (!isSel) e.currentTarget.style.background = T.surfaceHover; }} onMouseLeave={e => { if (!isSel) e.currentTarget.style.background = "transparent"; }}>
+                    onMouseEnter={() => setHoveredDay(day)} onMouseLeave={() => setHoveredDay(null)}>
                     <div style={{ fontSize: isMobile ? 13 : 14, fontWeight: 500, color: isSel ? T.bg : dow === 0 ? T.sunday : dow === 6 ? T.saturday : T.text, ...(isToday && !isSel ? { width: 28, height: 28, borderRadius: "50%", border: `2px solid ${T.textMuted}`, display: "flex", alignItems: "center", justifyContent: "center" } : {}), ...(isSel ? { width: 28, height: 28, borderRadius: "50%", background: T.accent, display: "flex", alignItems: "center", justifyContent: "center" } : {}) }}>{day}</div>
                     {visible && <div style={{ width: 5, height: 5, borderRadius: "50%", background: dotColor, position: "absolute", bottom: 3, left: "50%", transform: "translateX(-50%)", opacity: 0.85 }} />}
                   </div>;
@@ -423,7 +365,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Note Panel */}
             <div style={{ flex: isMobile ? "none" : "1 1 400px", width: isMobile ? "100%" : "auto", minWidth: isMobile ? "auto" : 340, minHeight: isMobile ? 320 : 480, background: T.card, borderRadius: 4, border: `1px solid ${T.border}`, boxShadow: `0 3px 16px ${T.shadow}`, position: "relative", overflow: "hidden" }}>
               {!selectedDate ? (
                 <div style={{ height: "100%", minHeight: isMobile ? 320 : 480, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 40 }}>
